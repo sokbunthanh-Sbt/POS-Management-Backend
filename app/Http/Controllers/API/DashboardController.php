@@ -24,36 +24,35 @@ class DashboardController extends Controller
             $salesQuery->where('user_id', $user->id);
         }
 
-        $todaySales = (clone $salesQuery)->whereDate('created_at', $today);
+        $todaySales = (clone $salesQuery)->whereDate('sale_date', $today);
 
         $data = [
             'today' => [
                 'sales_count' => (clone $todaySales)->count(),
-                'revenue' => (clone $todaySales)->sum('total'),
+                'revenue' => (clone $todaySales)->sum('grand_total'),
             ],
             'totals' => [
                 'sales_count' => (clone $salesQuery)->count(),
-                'revenue' => (clone $salesQuery)->sum('total'),
+                'revenue' => (clone $salesQuery)->sum('grand_total'),
                 'products' => Product::count(),
                 'categories' => Category::count(),
                 'users' => User::count(),
             ],
             'low_stock_products' => Product::query()
                 ->lowStock()
-                ->orderBy('stock_quantity')
+                ->orderBy('stock_qty')
                 ->limit(10)
-                ->get(['id', 'name', 'sku', 'stock_quantity', 'low_stock_threshold']),
+                ->get(['id', 'name', 'sku', 'stock_qty', 'min_stock_qty']),
             'recent_sales' => (clone $salesQuery)
-                ->with('user:id,name')
+                ->with('user:id,full_name')
                 ->latest()
                 ->limit(5)
-                ->get(['id', 'receipt_number', 'total', 'status', 'user_id', 'created_at']),
+                ->get(['id', 'invoice_no', 'grand_total', 'status', 'user_id', 'sale_date', 'created_at']),
         ];
 
         if ($user->isAdmin() || $user->isManager()) {
             $data['totals']['inventory_value'] = DB::table('products')
-                ->whereNull('deleted_at')
-                ->selectRaw('COALESCE(SUM(cost_price * stock_quantity), 0) as value')
+                ->selectRaw('COALESCE(SUM(cost_price * stock_qty), 0) as value')
                 ->value('value');
         }
 

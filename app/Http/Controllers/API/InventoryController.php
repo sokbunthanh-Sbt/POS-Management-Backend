@@ -13,9 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class InventoryController extends Controller
 {
-    public function __construct(private InventoryService $inventoryService)
-    {
-    }
+    public function __construct(private InventoryService $inventoryService) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -39,7 +37,7 @@ class InventoryController extends Controller
     public function movements(Request $request): JsonResponse
     {
         $query = StockMovement::query()
-            ->with(['product:id,name,sku', 'user:id,name'])
+            ->with(['product:id,name,sku', 'user:id,full_name', 'sale:id,invoice_no'])
             ->latest();
 
         if ($productId = $request->query('product_id')) {
@@ -47,7 +45,7 @@ class InventoryController extends Controller
         }
 
         if ($type = $request->query('type')) {
-            $query->where('type', $type);
+            $query->where('movement_type', $type);
         }
 
         if ($from = $request->query('from')) {
@@ -76,7 +74,7 @@ class InventoryController extends Controller
 
                 $quantity = (int) $request->validated('quantity');
 
-                if ($quantity < 0 && $product->stock_quantity + $quantity < 0) {
+                if ($quantity < 0 && $product->stock_qty + $quantity < 0) {
                     throw new \RuntimeException('Insufficient stock for this adjustment.');
                 }
 
@@ -84,6 +82,7 @@ class InventoryController extends Controller
                     $product,
                     $quantity,
                     $request->user(),
+                    $request->validated('reason'),
                     $request->validated('notes')
                 );
             });
@@ -97,7 +96,7 @@ class InventoryController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Inventory adjusted successfully.',
-            'data' => $movement->load('product:id,name,sku,stock_quantity'),
+            'data' => $movement->load('product:id,name,sku,stock_qty'),
         ], 201);
     }
 }

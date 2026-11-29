@@ -22,14 +22,15 @@ class ProductController extends Controller
         }
 
         if ($request->boolean('active_only')) {
-            $query->where('is_active', true);
+            $query->active();
         }
 
         if ($request->boolean('low_stock')) {
             $query->lowStock();
         }
 
-        $sortBy = in_array($request->query('sort_by'), ['name', 'selling_price', 'stock_quantity', 'created_at'], true)
+        $sortable = ['name', 'selling_price', 'stock_qty', 'created_at'];
+        $sortBy = in_array($request->query('sort_by'), $sortable, true)
             ? $request->query('sort_by')
             : 'created_at';
         $sortDir = $request->query('sort_dir', 'desc') === 'asc' ? 'asc' : 'desc';
@@ -78,12 +79,19 @@ class ProductController extends Controller
 
     public function destroy(int $id): JsonResponse
     {
-        $product = Product::findOrFail($id);
+        $product = Product::withCount('saleItems')->findOrFail($id);
 
-        if ($product->stock_quantity > 0) {
+        if ($product->stock_qty > 0) {
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot delete product with remaining stock. Adjust stock to zero first.',
+            ], 422);
+        }
+
+        if ($product->sale_items_count > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete product with existing sales history.',
             ], 422);
         }
 

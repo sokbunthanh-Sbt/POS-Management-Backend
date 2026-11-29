@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -35,14 +35,16 @@ return new class extends Migration
             $table->index('user_id', 'stock_movements_user_idx');
         });
 
-        DB::statement("ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_movement_type_ck CHECK (movement_type IN ('IN', 'OUT', 'ADJUSTMENT'))");
-        DB::statement('ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_quantity_ck CHECK (quantity <> 0)');
-        DB::statement('ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_stock_before_ck CHECK (stock_before >= 0)');
-        DB::statement('ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_stock_after_ck CHECK (stock_after >= 0)');
-        DB::statement('ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_ref_exclusive_ck CHECK (sale_id IS NULL OR purchase_id IS NULL)');
-        DB::statement("ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_purchase_type_ck CHECK (purchase_id IS NULL OR movement_type = 'IN')");
-        DB::statement('ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_stock_calc_ck CHECK (stock_after = stock_before + quantity)');
-        DB::statement("ALTER TABLE stock_movements ADD CONSTRAINT stock_movements_type_quantity_ck CHECK ((movement_type = 'IN' AND quantity > 0) OR (movement_type = 'OUT' AND quantity < 0) OR movement_type = 'ADJUSTMENT')");
+        SchemaConstraints::checks('stock_movements', [
+            'stock_movements_movement_type_ck' => "movement_type IN ('IN', 'OUT', 'ADJUSTMENT')",
+            'stock_movements_quantity_ck' => 'quantity <> 0',
+            'stock_movements_stock_before_ck' => 'stock_before >= 0',
+            'stock_movements_stock_after_ck' => 'stock_after >= 0',
+            'stock_movements_ref_exclusive_ck' => 'sale_id IS NULL OR purchase_id IS NULL',
+            'stock_movements_purchase_type_ck' => "purchase_id IS NULL OR movement_type = 'IN'",
+            'stock_movements_stock_calc_ck' => 'stock_after = stock_before + quantity',
+            'stock_movements_type_quantity_ck' => "(movement_type = 'IN' AND quantity > 0) OR (movement_type = 'OUT' AND quantity < 0) OR movement_type = 'ADJUSTMENT'",
+        ]);
     }
 
     public function down(): void

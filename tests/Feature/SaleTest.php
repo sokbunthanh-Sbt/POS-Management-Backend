@@ -14,6 +14,7 @@ class SaleTest extends TestCase
     use RefreshDatabase;
 
     private Category $category;
+
     private Product $product;
 
     protected function setUp(): void
@@ -26,7 +27,7 @@ class SaleTest extends TestCase
             'sku' => 'SKU-COLA-500',
             'cost_price' => 0.80,
             'selling_price' => 1.50,
-            'stock_quantity' => 10,
+            'stock_qty' => 10,
         ]);
     }
 
@@ -48,25 +49,36 @@ class SaleTest extends TestCase
             'items' => [
                 ['product_id' => $this->product->id, 'quantity' => 3],
             ],
-            'payment_method' => 'cash',
-            'tendered' => 10.00,
+            'payment_method' => 'CASH',
+            'cash_received' => 10.00,
         ]);
 
         $response->assertStatus(201)
             ->assertJsonPath('success', true)
-            ->assertJsonStructure(['data' => ['receipt_number', 'total', 'items', 'payment']]);
+            ->assertJsonStructure(['data' => ['invoice_no', 'grand_total', 'items', 'payment']]);
 
         $this->product->refresh();
-        $this->assertEquals(7, $this->product->stock_quantity);
+        $this->assertEquals(7, $this->product->stock_qty);
 
         $sale = Sale::first();
-        $this->assertEquals(4.50, (float) $sale->total);
-        $this->assertEquals('completed', $sale->status);
+        $this->assertEquals(4.50, (float) $sale->grand_total);
+        $this->assertEquals(Sale::STATUS_COMPLETED, $sale->status);
 
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $this->product->id,
-            'type' => 'sale',
+            'movement_type' => 'OUT',
             'quantity' => -3,
+            'stock_before' => 10,
+            'stock_after' => 7,
+        ]);
+
+        $this->assertDatabaseHas('payments', [
+            'sale_id' => $sale->id,
+            'payment_method' => 'CASH',
+            'payment_status' => 'PAID',
+            'amount_paid' => 4.50,
+            'cash_received' => 10.00,
+            'change_amount' => 5.50,
         ]);
     }
 
@@ -78,15 +90,15 @@ class SaleTest extends TestCase
             'items' => [
                 ['product_id' => $this->product->id, 'quantity' => 99],
             ],
-            'payment_method' => 'cash',
-            'tendered' => 100.00,
+            'payment_method' => 'CASH',
+            'cash_received' => 100.00,
         ]);
 
         $response->assertStatus(422)
             ->assertJsonPath('success', false);
 
         $this->product->refresh();
-        $this->assertEquals(10, $this->product->stock_quantity);
+        $this->assertEquals(10, $this->product->stock_qty);
         $this->assertEquals(0, Sale::count());
     }
 
@@ -98,12 +110,32 @@ class SaleTest extends TestCase
             'items' => [
                 ['product_id' => $this->product->id, 'quantity' => 5],
             ],
-            'payment_method' => 'cash',
-            'tendered' => 1.00,
+            'payment_method' => 'CASH',
+            'cash_received' => 1.00,
         ])->assertStatus(422);
 
         $this->product->refresh();
-        $this->assertEquals(10, $this->product->stock_quantity);
+        $this->assertEquals(10, $this->product->stock_qty);
+        $this->assertEquals(0, Sale::count());
+    }
+
+    public function test_khqr_checkout_creates_pending_payment(): void
+    {
+        $cashier = $this->cashier();
+
+        $response = $this->actingAs($cashier)->postJson('/api/sales', [
+            'items' => [
+                ['product_id' => $this->product->id, 'quantity' => 2],
+            ],
+            'payment_method' => 'KHQR',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('data.status', Sale::STATUS_PENDING)
+            ->assertJsonPath('data.payment.payment_status', 'PENDING')
+            ->assertJsonPath('data.payment.payment_method', 'KHQR');
+
+        $this->assertEquals(8, $this->product->fresh()->stock_qty);
     }
 
     public function test_manager_can_void_sale_and_stock_is_restored(): void
@@ -115,25 +147,28 @@ class SaleTest extends TestCase
             'items' => [
                 ['product_id' => $this->product->id, 'quantity' => 4],
             ],
-            'payment_method' => 'card',
+            'payment_method' => 'CASH',
+            'cash_received' => 10.00,
         ]);
 
         $saleResponse->assertStatus(201);
         $saleId = $saleResponse->json('data.id');
-        $this->assertEquals(6, $this->product->fresh()->stock_quantity);
+        $this->assertEquals(6, $this->product->fresh()->stock_qty);
 
         $this->actingAs($manager)
             ->postJson("/api/sales/{$saleId}/void", ['reason' => 'Customer requested cancellation'])
             ->assertStatus(200)
-            ->assertJsonPath('data.status', 'voided')
+            ->assertJsonPath('data.status', Sale::STATUS_VOIDED)
             ->assertJsonPath('data.void_reason', 'Customer requested cancellation');
 
-        $this->assertEquals(10, $this->product->fresh()->stock_quantity);
+        $this->assertEquals(10, $this->product->fresh()->stock_qty);
 
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $this->product->id,
-            'type' => 'void',
+            'movement_type' => 'ADJUSTMENT',
             'quantity' => 4,
+            'stock_before' => 6,
+            'stock_after' => 10,
         ]);
     }
 
@@ -145,8 +180,8 @@ class SaleTest extends TestCase
             'items' => [
                 ['product_id' => $this->product->id, 'quantity' => 1],
             ],
-            'payment_method' => 'cash',
-            'tendered' => 2.00,
+            'payment_method' => 'CASH',
+            'cash_received' => 2.00,
         ]);
 
         $saleId = $saleResponse->json('data.id');
@@ -163,14 +198,14 @@ class SaleTest extends TestCase
 
         $this->actingAs($cashier1)->postJson('/api/sales', [
             'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
-            'payment_method' => 'cash',
-            'tendered' => 2.00,
+            'payment_method' => 'CASH',
+            'cash_received' => 2.00,
         ])->assertStatus(201);
 
         $this->actingAs($cashier2)->postJson('/api/sales', [
             'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
-            'payment_method' => 'cash',
-            'tendered' => 2.00,
+            'payment_method' => 'CASH',
+            'cash_received' => 2.00,
         ])->assertStatus(201);
 
         $response = $this->actingAs($cashier1)->getJson('/api/sales');
@@ -186,8 +221,8 @@ class SaleTest extends TestCase
             'items' => [
                 ['product_id' => $this->product->id, 'quantity' => 2],
             ],
-            'payment_method' => 'cash',
-            'tendered' => 5.00,
+            'payment_method' => 'CASH',
+            'cash_received' => 5.00,
         ]);
 
         $itemId = $response->json('data.items.0.id');
@@ -196,7 +231,9 @@ class SaleTest extends TestCase
             'product_name' => 'Cola 500ml',
             'product_sku' => 'SKU-COLA-500',
             'unit_price' => 1.50,
+            'unit_cost' => 0.80,
             'quantity' => 2,
+            'line_total' => 3.00,
         ]);
     }
 }

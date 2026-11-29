@@ -11,14 +11,12 @@ use Illuminate\Http\Request;
 
 class SaleController extends Controller
 {
-    public function __construct(private SaleService $saleService)
-    {
-    }
+    public function __construct(private SaleService $saleService) {}
 
     public function index(Request $request): JsonResponse
     {
         $query = Sale::query()
-            ->with(['user:id,name', 'items', 'payment'])
+            ->with(['user:id,full_name', 'items', 'payment'])
             ->latest();
 
         $query->search($request->query('search'));
@@ -28,11 +26,11 @@ class SaleController extends Controller
         }
 
         if ($from = $request->query('from')) {
-            $query->whereDate('created_at', '>=', $from);
+            $query->whereDate('sale_date', '>=', $from);
         }
 
         if ($to = $request->query('to')) {
-            $query->whereDate('created_at', '<=', $to);
+            $query->whereDate('sale_date', '<=', $to);
         }
 
         // Cashiers only see their own sales
@@ -50,7 +48,7 @@ class SaleController extends Controller
 
     public function show(Request $request, int $id): JsonResponse
     {
-        $sale = Sale::with(['user:id,name', 'voidedBy:id,name', 'items', 'payment'])->findOrFail($id);
+        $sale = Sale::with(['user:id,full_name', 'voidedBy:id,full_name', 'items', 'payment'])->findOrFail($id);
 
         if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
             return response()->json([

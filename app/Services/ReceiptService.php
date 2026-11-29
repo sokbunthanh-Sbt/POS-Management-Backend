@@ -16,45 +16,47 @@ class ReceiptService
     {
         $sale->loadMissing(['items', 'payment', 'user']);
 
-        $storeName = SystemSetting::getValue('store_name', config('app.name'));
-        $storeAddress = SystemSetting::getValue('store_address');
-        $storePhone = SystemSetting::getValue('store_phone');
-        $currency = SystemSetting::getValue('currency', 'USD');
-        $taxRate = SystemSetting::getValue('tax_rate', 0);
+        $settings = SystemSetting::current();
 
         return [
-            'receipt_number' => $sale->receipt_number,
-            'date' => $sale->created_at->toDateTimeString(),
+            'invoice_no' => $sale->invoice_no,
+            'date' => ($sale->sale_date ?? $sale->created_at)->toDateTimeString(),
             'status' => $sale->status,
             'store' => [
-                'name' => $storeName,
-                'address' => $storeAddress,
-                'phone' => $storePhone,
+                'name' => $settings->store_name,
+                'address' => $settings->address,
+                'phone' => $settings->phone,
             ],
             'cashier' => [
                 'id' => $sale->user?->id,
-                'name' => $sale->user?->name,
+                'name' => $sale->user?->full_name,
             ],
             'items' => $sale->items->map(fn ($item) => [
                 'product_name' => $item->product_name,
                 'product_sku' => $item->product_sku,
                 'unit_price' => $item->unit_price,
                 'quantity' => $item->quantity,
-                'subtotal' => $item->subtotal,
+                'warranty_months' => $item->warranty_months,
+                'subtotal' => $item->line_total,
             ])->values()->all(),
             'totals' => [
-                'currency' => $currency,
+                'currency' => $sale->currency,
                 'subtotal' => $sale->subtotal,
-                'discount' => $sale->discount,
-                'tax' => $sale->tax,
-                'total' => $sale->total,
+                'discount' => $sale->discount_amount,
+                'tax_rate' => $sale->tax_rate,
+                'tax' => $sale->tax_amount,
+                'total' => $sale->grand_total,
             ],
             'payment' => $sale->payment ? [
-                'method' => $sale->payment->method,
-                'amount' => $sale->payment->amount,
-                'tendered' => $sale->payment->tendered,
-                'change' => $sale->payment->change,
+                'method' => $sale->payment->payment_method,
+                'amount_due' => $sale->payment->amount_due,
+                'amount_paid' => $sale->payment->amount_paid,
+                'cash_received' => $sale->payment->cash_received,
+                'change' => $sale->payment->change_amount,
+                'status' => $sale->payment->payment_status,
             ] : null,
+            'receipt_header' => $settings->receipt_header,
+            'receipt_footer' => $settings->receipt_footer,
         ];
     }
 }

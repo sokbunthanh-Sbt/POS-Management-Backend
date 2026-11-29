@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -29,7 +29,9 @@ return new class extends Migration
             $table->foreign('user_id')->references('id')->on('users');
         });
 
-        DB::statement('ALTER TABLE notification_settings ADD CONSTRAINT notification_settings_telegram_ck CHECK (NOT telegram_enabled OR telegram_chat_id IS NOT NULL)');
+        SchemaConstraints::checks('notification_settings', [
+            'notification_settings_telegram_ck' => 'NOT telegram_enabled OR telegram_chat_id IS NOT NULL',
+        ]);
     }
 
     public function down(): void

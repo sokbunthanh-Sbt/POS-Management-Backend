@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Role extends Model
 {
-    protected $fillable = ['name', 'code'];
+    protected $fillable = ['name', 'code', 'description', 'status'];
+
+    protected $casts = [
+        'status' => 'boolean',
+    ];
 
     public function users(): HasMany
     {

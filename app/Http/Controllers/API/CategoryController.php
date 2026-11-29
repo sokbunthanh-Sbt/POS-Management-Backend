@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Http\Requests\Category\StoreCategoryRequest;
 use App\Http\Requests\Category\UpdateCategoryRequest;
+use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,11 +16,14 @@ class CategoryController extends Controller
         $query = Category::query()->withCount('products');
 
         if ($search = $request->query('search')) {
-            $query->where('name', 'like', "%{$search}%");
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%");
+            });
         }
 
         if ($request->boolean('active_only')) {
-            $query->where('is_active', true);
+            $query->active();
         }
 
         $categories = $query->orderBy('name')
@@ -67,9 +70,9 @@ class CategoryController extends Controller
 
     public function destroy(int $id): JsonResponse
     {
-        $category = Category::findOrFail($id);
+        $category = Category::withCount('products')->findOrFail($id);
 
-        if ($category->products()->exists()) {
+        if ($category->products_count > 0) {
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot delete category with associated products.',

@@ -9,58 +9,41 @@ use Illuminate\Http\Request;
 
 class SystemSettingController extends Controller
 {
-    private const ALLOWED_KEYS = [
-        'store_name',
-        'store_address',
-        'store_phone',
-        'currency',
-        'tax_rate',
-        'receipt_footer',
-    ];
-
     public function index(): JsonResponse
     {
-        $settings = SystemSetting::orderBy('key')->get();
-
-        $data = [];
-        foreach ($settings as $setting) {
-            $data[$setting->key] = $setting->value;
-        }
-
         return response()->json([
             'success' => true,
-            'data' => $data,
+            'data' => SystemSetting::current()->toArray(),
         ]);
     }
 
     public function update(Request $request): JsonResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'settings' => ['required', 'array'],
-            'settings.*' => ['nullable', 'string', 'max:2000'],
-            'settings.tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'settings.store_name' => ['sometimes', 'string', 'max:150'],
+            'settings.store_logo' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'settings.address' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'settings.phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'settings.email' => ['sometimes', 'nullable', 'email', 'max:150'],
+            'settings.currency' => ['sometimes', 'string', 'size:3', 'in:USD'],
+            'settings.tax_enabled' => ['sometimes', 'boolean'],
+            'settings.tax_rate' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'settings.invoice_prefix' => ['sometimes', 'string', 'max:20'],
+            'settings.receipt_header' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'settings.receipt_footer' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'settings.timezone' => ['sometimes', 'string', 'max:100'],
         ]);
 
-        $settings = $request->validated('settings');
-
-        foreach ($settings as $key => $value) {
-            if (!in_array($key, self::ALLOWED_KEYS, true)) {
-                continue;
-            }
-
-            $type = $key === 'tax_rate' ? 'number' : 'string';
-            SystemSetting::setValue($key, $value, $type);
-        }
-
-        $stored = [];
-        foreach (SystemSetting::orderBy('key')->get() as $setting) {
-            $stored[$setting->key] = $setting->value;
-        }
+        $settings = SystemSetting::current();
+        $settings->fill($validated['settings']);
+        $settings->updated_by = $request->user()->id;
+        $settings->save();
 
         return response()->json([
             'success' => true,
             'message' => 'Settings updated successfully.',
-            'data' => $stored,
+            'data' => $settings->fresh()->toArray(),
         ]);
     }
 }

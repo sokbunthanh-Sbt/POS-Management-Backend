@@ -18,10 +18,16 @@ class StoreSaleRequest extends FormRequest
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
-            'discount' => ['sometimes', 'numeric', 'min:0'],
-            'payment_method' => ['required', Rule::in(['cash', 'card', 'mobile'])],
-            'tendered' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            'discount_amount' => ['sometimes', 'numeric', 'min:0'],
+            'payment_method' => ['required', Rule::in(['CASH', 'KHQR', 'cash', 'khqr'])],
+            'cash_received' => [
+                Rule::requiredIf(fn () => strtoupper((string) $this->input('payment_method')) === 'CASH'),
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
+            'note' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -29,7 +35,8 @@ class StoreSaleRequest extends FormRequest
     {
         return [
             'items.required' => 'At least one item is required for checkout.',
-            'tendered.required_if' => 'Tendered amount is required for cash payments.',
+            'payment_method.in' => 'Payment method must be CASH or KHQR.',
+            'cash_received.required' => 'Cash received amount is required for cash payments.',
         ];
     }
 }

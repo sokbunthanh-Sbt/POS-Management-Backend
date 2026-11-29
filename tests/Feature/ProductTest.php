@@ -20,43 +20,47 @@ class ProductTest extends TestCase
         $this->category = Category::create(['name' => 'Beverages']);
     }
 
-    public function test_admin_can_create_product(): void
+    private function productAttributes(array $overrides = []): array
     {
-        $admin = User::factory()->create(['role' => 'admin']);
-
-        $response = $this->actingAs($admin)->postJson('/api/products', [
+        return array_merge([
             'category_id' => $this->category->id,
             'name' => 'Cola 500ml',
             'sku' => 'SKU-COLA-500',
             'barcode' => '123456789',
             'cost_price' => 0.80,
             'selling_price' => 1.50,
-            'stock_quantity' => 20,
-        ]);
+            'stock_qty' => 20,
+        ], $overrides);
+    }
+
+    public function test_admin_can_create_product(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $response = $this->actingAs($admin)->postJson('/api/products', $this->productAttributes());
 
         $response->assertStatus(201)
             ->assertJsonPath('data.sku', 'SKU-COLA-500');
 
-        $this->assertDatabaseHas('products', ['sku' => 'SKU-COLA-500']);
+        $this->assertDatabaseHas('products', ['sku' => 'SKU-COLA-500', 'stock_qty' => 20]);
     }
 
     public function test_duplicate_sku_is_rejected(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        Product::create([
-            'category_id' => $this->category->id,
+        Product::create($this->productAttributes([
             'name' => 'Cola',
             'sku' => 'SKU-DUP',
-            'selling_price' => 1.50,
-        ]);
+            'barcode' => null,
+        ]));
 
         $this->actingAs($admin)
-            ->postJson('/api/products', [
-                'category_id' => $this->category->id,
+            ->postJson('/api/products', $this->productAttributes([
                 'name' => 'Cola 2',
                 'sku' => 'SKU-DUP',
+                'barcode' => null,
                 'selling_price' => 2.00,
-            ])
+            ]))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['sku']);
     }
@@ -66,24 +70,18 @@ class ProductTest extends TestCase
         $cashier = User::factory()->create(['role' => 'cashier']);
 
         $this->actingAs($cashier)
-            ->postJson('/api/products', [
-                'category_id' => $this->category->id,
-                'name' => 'Cola',
-                'sku' => 'SKU-X',
-                'selling_price' => 1.50,
-            ])
+            ->postJson('/api/products', $this->productAttributes())
             ->assertStatus(403);
     }
 
     public function test_cashier_can_view_products(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);
-        Product::create([
-            'category_id' => $this->category->id,
+        Product::create($this->productAttributes([
             'name' => 'Cola',
             'sku' => 'SKU-VIEW',
-            'selling_price' => 1.50,
-        ]);
+            'barcode' => null,
+        ]));
 
         $this->actingAs($cashier)
             ->getJson('/api/products')
@@ -94,18 +92,18 @@ class ProductTest extends TestCase
     public function test_product_search_filters_by_name(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        Product::create([
-            'category_id' => $this->category->id,
+        Product::create($this->productAttributes([
             'name' => 'Apple Juice',
             'sku' => 'SKU-APPLE',
+            'barcode' => null,
             'selling_price' => 2.00,
-        ]);
-        Product::create([
-            'category_id' => $this->category->id,
+        ]));
+        Product::create($this->productAttributes([
             'name' => 'Orange Juice',
             'sku' => 'SKU-ORANGE',
+            'barcode' => null,
             'selling_price' => 2.00,
-        ]);
+        ]));
 
         $response = $this->actingAs($admin)
             ->getJson('/api/products?search=Apple')
@@ -118,12 +116,11 @@ class ProductTest extends TestCase
     public function test_manager_can_update_product(): void
     {
         $manager = User::factory()->create(['role' => 'manager']);
-        $product = Product::create([
-            'category_id' => $this->category->id,
+        $product = Product::create($this->productAttributes([
             'name' => 'Cola',
             'sku' => 'SKU-UPD',
-            'selling_price' => 1.50,
-        ]);
+            'barcode' => null,
+        ]));
 
         $this->actingAs($manager)
             ->putJson("/api/products/{$product->id}", [
@@ -135,5 +132,21 @@ class ProductTest extends TestCase
             ])
             ->assertStatus(200)
             ->assertJsonPath('data.name', 'Cola Large');
+    }
+
+    public function test_admin_can_delete_empty_product(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $product = Product::create($this->productAttributes([
+            'sku' => 'SKU-DEL',
+            'barcode' => null,
+            'stock_qty' => 0,
+        ]));
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/products/{$product->id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
     }
 }

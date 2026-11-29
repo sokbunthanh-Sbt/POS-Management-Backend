@@ -6,30 +6,36 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory;
 
     protected $fillable = [
         'category_id',
-        'name',
         'sku',
         'barcode',
+        'name',
+        'brand',
+        'description',
+        'image',
         'cost_price',
         'selling_price',
-        'stock_quantity',
-        'low_stock_threshold',
-        'is_active',
+        'stock_qty',
+        'min_stock_qty',
+        'warranty_months',
+        'specifications',
+        'status',
     ];
 
     protected $casts = [
-        'cost_price' => 'decimal:2',
+        'cost_price' => 'decimal:4',
         'selling_price' => 'decimal:2',
-        'stock_quantity' => 'integer',
-        'low_stock_threshold' => 'integer',
-        'is_active' => 'boolean',
+        'stock_qty' => 'integer',
+        'min_stock_qty' => 'integer',
+        'warranty_months' => 'integer',
+        'specifications' => 'array',
+        'status' => 'boolean',
     ];
 
     public function category(): BelongsTo
@@ -42,13 +48,18 @@ class Product extends Model
         return $this->hasMany(StockMovement::class);
     }
 
+    public function saleItems(): HasMany
+    {
+        return $this->hasMany(SaleItem::class);
+    }
+
     public function scopeSearch($query, ?string $term)
     {
-        if (!$term) {
+        if (! $term) {
             return $query;
         }
 
-        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $term) . '%';
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%';
 
         return $query->where(function ($q) use ($like) {
             $q->whereRaw('LOWER(name) LIKE LOWER(?)', [$like])
@@ -59,6 +70,11 @@ class Product extends Model
 
     public function scopeLowStock($query)
     {
-        return $query->whereColumn('stock_quantity', '<=', 'low_stock_threshold');
+        return $query->whereColumn('stock_qty', '<=', 'min_stock_qty');
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('status', true);
     }
 }

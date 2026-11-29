@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -31,9 +31,11 @@ return new class extends Migration
             $table->index('updated_by', 'settings_updated_by_idx');
         });
 
-        DB::statement('ALTER TABLE settings ADD CONSTRAINT settings_single_row_ck CHECK (id = 1)');
-        DB::statement("ALTER TABLE settings ADD CONSTRAINT settings_currency_ck CHECK (currency = 'USD')");
-        DB::statement('ALTER TABLE settings ADD CONSTRAINT settings_tax_rate_ck CHECK (tax_rate >= 0 AND tax_rate <= 100)');
+        SchemaConstraints::checks('settings', [
+            'settings_single_row_ck' => 'id = 1',
+            'settings_currency_ck' => "currency = 'USD'",
+            'settings_tax_rate_ck' => 'tax_rate >= 0 AND tax_rate <= 100',
+        ]);
     }
 
     public function down(): void

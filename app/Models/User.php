@@ -4,8 +4,8 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -15,7 +15,9 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     public const ROLE_ADMIN = 'admin';
+
     public const ROLE_MANAGER = 'manager';
+
     public const ROLE_CASHIER = 'cashier';
 
     /**
@@ -23,17 +25,18 @@ class User extends Authenticatable
      *
      * @var array<int, string>
      */
-   protected $fillable = [
-    'role_id',
-    'staff_id',
-    'full_name',
-    'username',
-    'email',
-    'phone',
-    'password',
-    'profile_image',
-    'status',
-];
+    protected $fillable = [
+        'role',
+        'role_id',
+        'staff_id',
+        'full_name',
+        'username',
+        'email',
+        'phone',
+        'password',
+        'profile_image',
+        'status',
+    ];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -52,6 +55,8 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'last_login_at' => 'datetime',
+        'status' => 'boolean',
     ];
 
     public function sales(): HasMany
@@ -71,7 +76,12 @@ class User extends Authenticatable
 
     public function setRoleAttribute(string $role): void
     {
-        $this->attributes['role_id'] = Role::where('code', $role)->value('id');
+        $record = Role::firstOrCreate(
+            ['code' => $role],
+            ['name' => ucfirst($role), 'status' => true]
+        );
+
+        $this->attributes['role_id'] = $record->id;
     }
 
     public function isAdmin(): bool

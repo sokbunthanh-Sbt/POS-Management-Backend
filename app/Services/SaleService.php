@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SystemSetting;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -15,75 +17,79 @@ class SaleService
     public function __construct(
         private InventoryService $inventory,
         private ReceiptService $receipt
-    ) {
-    }
+    ) {}
 
     /**
      * Create a sale with items and payment inside a DB transaction with row locking.
      *
      * @param array{
      *     items: array<int, array{product_id: int, quantity: int}>,
-     *     discount?: float|int|string,
+     *     customer_id?: int|null,
+     *     discount_amount?: float|int|string,
      *     payment_method: string,
-     *     tendered?: float|int|string|null,
-     *     notes?: string|null
+     *     cash_received?: float|int|string|null,
+     *     note?: string|null
      * } $data
      */
     public function checkout(array $data, User $cashier): Sale
     {
         return DB::transaction(function () use ($data, $cashier) {
-            // Aggregate duplicate product lines
-            $aggregated = collect($data['items'])
-                ->groupBy('product_id')
-                ->map(fn ($group, $productId) => [
-                    'product_id' => (int) $productId,
-                    'quantity' => (int) $group->sum('quantity'),
-                ])
-                ->values();
+            $aggregated = $this->aggregateItems($data['items']);
 
-            // Lock product rows and validate stock before writing anything
-            $products = \App\Models\Product::whereIn('id', $aggregated->pluck('product_id'))
+            $products = Product::whereIn('id', $aggregated->pluck('product_id'))
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            $settings = SystemSetting::current();
 
             $subtotal = 0;
 
             foreach ($aggregated as $item) {
                 $product = $products->get($item['product_id']);
 
-                if (!$product || !$product->is_active) {
+                if (! $product || ! $product->status) {
                     throw new \RuntimeException('One or more products are unavailable.');
                 }
 
-                if ($product->stock_quantity < $item['quantity']) {
+                if ($product->stock_qty < $item['quantity']) {
                     throw new \RuntimeException(
-                        "Insufficient stock for product: {$product->name} (available: {$product->stock_quantity})"
+                        "Insufficient stock for product: {$product->name} (available: {$product->stock_qty})"
                     );
                 }
 
-                $subtotal += $product->selling_price * $item['quantity'];
+                $subtotal += (float) $product->selling_price * $item['quantity'];
             }
 
-            $discount = min((float) ($data['discount'] ?? 0), $subtotal);
-            $taxRate = max(0, (float) SystemSetting::getValue('tax_rate', 0));
-            $tax = round(($subtotal - $discount) * $taxRate / 100, 2);
-            $total = round($subtotal - $discount + $tax, 2);
+            $method = strtoupper((string) $data['payment_method']);
+            $discount = min((float) ($data['discount_amount'] ?? 0), $subtotal);
+            $taxRate = $settings->taxRate();
+            $taxAmount = round(($subtotal - $discount) * $taxRate / 100, 2);
+            $grandTotal = round($subtotal - $discount + $taxAmount, 2);
+            $cashReceived = isset($data['cash_received']) ? (float) $data['cash_received'] : null;
+
+            if ($method === Payment::METHOD_CASH && ($cashReceived === null || $cashReceived < $grandTotal)) {
+                throw new \RuntimeException('Insufficient cash received for this payment.');
+            }
 
             $sale = Sale::create([
-                'receipt_number' => $this->generateReceiptNumber(),
                 'user_id' => $cashier->id,
+                'customer_id' => $data['customer_id'] ?? null,
+                'invoice_no' => $this->generateInvoiceNumber(),
+                'checkout_key' => (string) Str::uuid(),
+                'sale_date' => now(),
                 'subtotal' => round($subtotal, 2),
-                'discount' => round($discount, 2),
-                'tax' => round($tax, 2),
-                'total' => $total,
-                'status' => Sale::STATUS_COMPLETED,
-                'notes' => $data['notes'] ?? null,
+                'discount_amount' => round($discount, 2),
+                'tax_rate' => $taxRate,
+                'tax_amount' => $taxAmount,
+                'grand_total' => $grandTotal,
+                'currency' => $settings->currency,
+                'status' => $method === Payment::METHOD_CASH ? Sale::STATUS_COMPLETED : Sale::STATUS_PENDING,
+                'note' => $data['note'] ?? null,
             ]);
 
             foreach ($aggregated as $item) {
                 $product = $products->get($item['product_id']);
-                $lineSubtotal = round($product->selling_price * $item['quantity'], 2);
 
                 SaleItem::create([
                     'sale_id' => $sale->id,
@@ -92,32 +98,15 @@ class SaleService
                     'product_sku' => $product->sku,
                     'unit_price' => $product->selling_price,
                     'quantity' => $item['quantity'],
-                    'subtotal' => $lineSubtotal,
+                    'unit_cost' => $product->cost_price,
+                    'warranty_months' => $product->warranty_months,
+                    'line_total' => round((float) $product->selling_price * $item['quantity'], 2),
                 ]);
             }
 
-            // Payment
-            $method = $data['payment_method'];
-            $tendered = isset($data['tendered']) ? (float) $data['tendered'] : null;
-            $change = null;
+            $this->createPayment($sale, $method, $cashReceived);
 
-            if ($method === 'cash') {
-                if ($tendered === null || $tendered < $total) {
-                    throw new \RuntimeException('Insufficient tendered amount for cash payment.');
-                }
-                $change = round($tendered - $total, 2);
-            }
-
-            Payment::create([
-                'sale_id' => $sale->id,
-                'method' => $method,
-                'amount' => $total,
-                'tendered' => $tendered,
-                'change' => $change,
-            ]);
-
-            // Stock deduction (rows already locked above)
-            $this->inventory->deductForSale($aggregated, $sale->receipt_number, $cashier);
+            $this->inventory->deductForSale($aggregated, $sale, $cashier);
 
             return $sale->load(['items', 'payment', 'user']);
         });
@@ -149,7 +138,7 @@ class SaleService
                 ->values();
 
             if ($items->isNotEmpty()) {
-                $this->inventory->restoreForVoid($items, $sale->receipt_number, $actor);
+                $this->inventory->restoreForVoid($items, $sale, $actor);
             }
 
             $sale->update([
@@ -163,18 +152,75 @@ class SaleService
         });
     }
 
-    public function generateReceiptNumber(): string
+    /**
+     * @param  array<int, array{product_id: int, quantity: int}>  $items
+     * @return Collection<int, array{product_id: int, quantity: int}>
+     */
+    private function aggregateItems(array $items): Collection
     {
-        $prefix = 'RCP';
+        return collect($items)
+            ->groupBy('product_id')
+            ->map(fn ($group, $productId) => [
+                'product_id' => (int) $productId,
+                'quantity' => (int) $group->sum('quantity'),
+            ])
+            ->values();
+    }
+
+    private function createPayment(Sale $sale, string $method, ?float $cashReceived): Payment
+    {
+        if ($method !== Payment::METHOD_CASH && $method !== Payment::METHOD_KHQR) {
+            throw new \RuntimeException('Unsupported payment method. Use CASH or KHQR.');
+        }
+
+        if ($method === Payment::METHOD_KHQR) {
+            return Payment::create([
+                'sale_id' => $sale->id,
+                'payment_method' => Payment::METHOD_KHQR,
+                'amount_due' => $sale->grand_total,
+                'amount_paid' => 0,
+                'payment_status' => Payment::STATUS_PENDING,
+                'provider' => Payment::METHOD_KHQR,
+                'transaction_ref' => $this->generateTransactionRef(),
+                'expires_at' => now()->addMinutes(15),
+            ]);
+        }
+
+        return Payment::create([
+            'sale_id' => $sale->id,
+            'payment_method' => Payment::METHOD_CASH,
+            'amount_due' => $sale->grand_total,
+            'amount_paid' => $sale->grand_total,
+            'cash_received' => $cashReceived,
+            'change_amount' => round($cashReceived - (float) $sale->grand_total, 2),
+            'payment_status' => Payment::STATUS_PAID,
+            'transaction_ref' => $this->generateTransactionRef(),
+            'paid_at' => now(),
+        ]);
+    }
+
+    public function generateInvoiceNumber(): string
+    {
+        $settings = SystemSetting::current();
+        $prefix = $settings->invoice_prefix ?: 'INV';
         $date = now()->format('Ymd');
         $sequence = Sale::whereDate('created_at', today())->count() + 1;
 
         do {
-            $number = sprintf('%s-%s-%04d-%s', $prefix, $date, $sequence, Str::upper(Str::random(4)));
+            $number = sprintf('%s-%s-%04d', $prefix, $date, $sequence);
             $sequence++;
-        } while (Sale::where('receipt_number', $number)->exists());
+        } while (Sale::where('invoice_no', $number)->exists());
 
         return $number;
+    }
+
+    public function generateTransactionRef(): string
+    {
+        do {
+            $ref = 'TXN-'.now()->format('Ymd').'-'.Str::upper(Str::random(8));
+        } while (Payment::where('transaction_ref', $ref)->exists());
+
+        return $ref;
     }
 
     public function receipt(Sale $sale): array

@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -31,11 +31,13 @@ return new class extends Migration
             $table->index('category_id', 'products_category_idx');
         });
 
-        DB::statement('ALTER TABLE products ADD CONSTRAINT products_cost_price_ck CHECK (cost_price >= 0)');
-        DB::statement('ALTER TABLE products ADD CONSTRAINT products_selling_price_ck CHECK (selling_price >= 0)');
-        DB::statement('ALTER TABLE products ADD CONSTRAINT products_stock_qty_ck CHECK (stock_qty >= 0)');
-        DB::statement('ALTER TABLE products ADD CONSTRAINT products_min_stock_qty_ck CHECK (min_stock_qty >= 0)');
-        DB::statement('ALTER TABLE products ADD CONSTRAINT products_warranty_months_ck CHECK (warranty_months >= 0)');
+        SchemaConstraints::checks('products', [
+            'products_cost_price_ck' => 'cost_price >= 0',
+            'products_selling_price_ck' => 'selling_price >= 0',
+            'products_stock_qty_ck' => 'stock_qty >= 0',
+            'products_min_stock_qty_ck' => 'min_stock_qty >= 0',
+            'products_warranty_months_ck' => 'warranty_months >= 0',
+        ]);
     }
 
     public function down(): void

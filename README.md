@@ -6,7 +6,8 @@ Laravel 10 REST API for POS authentication, catalog management, checkout, paymen
 
 - PHP 8.1 or newer with the extensions required by Laravel
 - Composer
-- MySQL (or another Laravel-supported database)
+- PostgreSQL (recommended; it is the target of the schema and its CHECK constraints)
+- SQLite is used automatically for the test suite (`phpunit.xml`)
 
 ## Local setup
 
@@ -61,13 +62,18 @@ Product listing supports `search`, `category_id`, `active_only`, `low_stock`, `s
 ```json
 {
   "items": [{ "product_id": 1, "quantity": 2 }],
-  "payment_method": "cash",
-  "tendered": 20,
-  "discount": 1
+  "payment_method": "CASH",
+  "cash_received": 20,
+  "discount_amount": 1,
+  "note": "Walk-in customer"
 }
 ```
 
-Payment methods are `cash`, `card`, and `mobile`. Cash checkout requires `tendered`. The tax rate is configured by an admin under `tax_rate` in `PUT /api/settings` and applied by the backend as a percentage to the discounted subtotal. Checkout locks product rows and runs sale, payment, and stock changes in a database transaction.
+Payment methods are `CASH` and `KHQR`. Cash checkout requires `cash_received` greater than or equal to the grand total; the change is returned in `payment.change_amount`. A `KHQR` checkout stays `PENDING` until the provider confirms it, so its payment row is stored with `payment_status = PENDING`.
+
+Totals follow the schema: `grand_total = subtotal - discount_amount + tax_amount`. The tax rate is configured by an admin under `settings.tax_rate` (enabled by `settings.tax_enabled`) and applied as a percentage to the discounted subtotal. Checkout locks product rows and runs sale, items, payment, and stock movement writes in one database transaction.
+
+Sales are identified by `invoice_no` (for example `INV-20261129-0001`) and can be in `PENDING`, `PARTIALLY_PAID`, `COMPLETED`, `CANCELLED`, or `VOIDED`. Stock movements are recorded as `IN`, `OUT`, or `ADJUSTMENT` with the stock level before and after each change.
 
 ## Void sale example
 
@@ -86,4 +92,5 @@ Voiding records the actor, timestamp, reason, and stock restoration movement.
 - The database ERD source is `database/erd.dbml`. Paste it into [dbdiagram.io](https://dbdiagram.io/d) to render or export the diagram. Update it when migrations change.
 - Feature tests are in `tests/Feature/`.
 - Run the test suite with `php artisan test`.
+- `CHECK` constraints are declared in `database/migrations` through `App\Support\SchemaConstraints` and are applied on PostgreSQL only, because SQLite cannot add `CHECK` constraints after table creation and MySQL supports them only from 8.0.16.
 - Configure `tax_rate` as a percentage from 0 to 100. Keep `.env` and production credentials private.

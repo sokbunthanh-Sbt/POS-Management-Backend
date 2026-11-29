@@ -27,6 +27,17 @@ class CategoryTest extends TestCase
         $this->assertDatabaseHas('categories', ['name' => 'Beverages']);
     }
 
+    public function test_duplicate_category_name_is_rejected(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        Category::create(['name' => 'Beverages']);
+
+        $this->actingAs($admin)
+            ->postJson('/api/categories', ['name' => 'Beverages'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['name']);
+    }
+
     public function test_cashier_cannot_create_category(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);
@@ -67,7 +78,7 @@ class CategoryTest extends TestCase
             ->deleteJson("/api/categories/{$category->id}")
             ->assertStatus(200);
 
-        $this->assertSoftDeleted('categories', ['id' => $category->id]);
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
     }
 
     public function test_category_with_products_cannot_be_deleted(): void
@@ -77,8 +88,9 @@ class CategoryTest extends TestCase
         $category->products()->create([
             'name' => 'Rice',
             'sku' => 'SKU-001',
+            'cost_price' => 5,
             'selling_price' => 10,
-            'stock_quantity' => 5,
+            'stock_qty' => 5,
         ]);
 
         $this->actingAs($admin)

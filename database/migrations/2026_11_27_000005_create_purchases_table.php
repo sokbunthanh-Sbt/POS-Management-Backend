@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -36,13 +36,15 @@ return new class extends Migration
             $table->index(['status', 'purchase_date'], 'purchases_status_date_idx');
         });
 
-        DB::statement("ALTER TABLE purchases ADD CONSTRAINT purchases_subtotal_ck CHECK (subtotal >= 0)");
-        DB::statement("ALTER TABLE purchases ADD CONSTRAINT purchases_discount_amount_ck CHECK (discount_amount >= 0)");
-        DB::statement("ALTER TABLE purchases ADD CONSTRAINT purchases_grand_total_ck CHECK (grand_total >= 0)");
-        DB::statement("ALTER TABLE purchases ADD CONSTRAINT purchases_status_ck CHECK (status IN ('PENDING', 'RECEIVED', 'CANCELLED'))");
-        DB::statement('ALTER TABLE purchases ADD CONSTRAINT purchases_discount_le_subtotal_ck CHECK (discount_amount <= subtotal)');
-        DB::statement('ALTER TABLE purchases ADD CONSTRAINT purchases_grand_total_calc_ck CHECK (grand_total = subtotal - discount_amount)');
-        DB::statement("ALTER TABLE purchases ADD CONSTRAINT purchases_received_state_ck CHECK ((status = 'RECEIVED' AND received_at IS NOT NULL AND received_by IS NOT NULL) OR (status <> 'RECEIVED' AND received_at IS NULL AND received_by IS NULL))");
+        SchemaConstraints::checks('purchases', [
+            'purchases_subtotal_ck' => 'subtotal >= 0',
+            'purchases_discount_amount_ck' => 'discount_amount >= 0',
+            'purchases_grand_total_ck' => 'grand_total >= 0',
+            'purchases_status_ck' => "status IN ('PENDING', 'RECEIVED', 'CANCELLED')",
+            'purchases_discount_le_subtotal_ck' => 'discount_amount <= subtotal',
+            'purchases_grand_total_calc_ck' => 'grand_total = subtotal - discount_amount',
+            'purchases_received_state_ck' => "(status = 'RECEIVED' AND received_at IS NOT NULL AND received_by IS NOT NULL) OR (status <> 'RECEIVED' AND received_at IS NULL AND received_by IS NULL)",
+        ]);
     }
 
     public function down(): void

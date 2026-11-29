@@ -12,34 +12,55 @@ class Sale extends Model
 {
     use HasFactory;
 
-    public const STATUS_COMPLETED = 'completed';
-    public const STATUS_VOIDED = 'voided';
+    public const STATUS_PENDING = 'PENDING';
+
+    public const STATUS_PARTIALLY_PAID = 'PARTIALLY_PAID';
+
+    public const STATUS_COMPLETED = 'COMPLETED';
+
+    public const STATUS_CANCELLED = 'CANCELLED';
+
+    public const STATUS_VOIDED = 'VOIDED';
 
     protected $fillable = [
-        'receipt_number',
         'user_id',
+        'customer_id',
+        'invoice_no',
+        'checkout_key',
+        'sale_date',
         'subtotal',
-        'discount',
-        'tax',
-        'total',
+        'discount_amount',
+        'tax_rate',
+        'tax_amount',
+        'grand_total',
+        'currency',
         'status',
+        'reservation_expires_at',
+        'note',
         'voided_by',
         'voided_at',
         'void_reason',
-        'notes',
     ];
 
     protected $casts = [
+        'sale_date' => 'datetime',
         'subtotal' => 'decimal:2',
-        'discount' => 'decimal:2',
-        'tax' => 'decimal:2',
-        'total' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
+        'tax_rate' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'grand_total' => 'decimal:2',
+        'reservation_expires_at' => 'datetime',
         'voided_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     public function voidedBy(): BelongsTo
@@ -59,12 +80,12 @@ class Sale extends Model
 
     public function scopeSearch($query, ?string $term)
     {
-        if (!$term) {
+        if (! $term) {
             return $query;
         }
 
-        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $term) . '%';
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%';
 
-        return $query->whereRaw('LOWER(receipt_number) LIKE LOWER(?)', [$like]);
+        return $query->whereRaw('LOWER(invoice_no) LIKE LOWER(?)', [$like]);
     }
 }

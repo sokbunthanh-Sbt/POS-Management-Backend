@@ -9,32 +9,62 @@ class SystemSetting extends Model
 {
     use HasFactory;
 
+    protected $table = 'settings';
+
+    public $incrementing = false;
+
+    protected $keyType = 'int';
+
     protected $fillable = [
-        'key',
-        'value',
-        'type',
+        'store_name',
+        'store_logo',
+        'address',
+        'phone',
+        'email',
+        'currency',
+        'tax_enabled',
+        'tax_rate',
+        'invoice_prefix',
+        'receipt_header',
+        'receipt_footer',
+        'timezone',
+        'updated_by',
     ];
 
-    public static function getValue(string $key, mixed $default = null): mixed
+    protected $casts = [
+        'tax_enabled' => 'boolean',
+        'tax_rate' => 'decimal:2',
+    ];
+
+    public static function defaults(): array
     {
-        $setting = static::where('key', $key)->first();
-
-        if (!$setting) {
-            return $default;
-        }
-
-        return match ($setting->type) {
-            'number' => is_numeric($setting->value) ? $setting->value + 0 : $default,
-            'boolean' => filter_var($setting->value, FILTER_VALIDATE_BOOLEAN),
-            default => $setting->value,
-        };
+        return [
+            'store_name' => config('app.name'),
+            'currency' => 'USD',
+            'tax_enabled' => false,
+            'tax_rate' => 0,
+            'invoice_prefix' => 'INV',
+            'timezone' => 'Asia/Phnom_Penh',
+        ];
     }
 
-    public static function setValue(string $key, mixed $value, string $type = 'string'): static
+    public static function current(): static
     {
-        return static::updateOrCreate(
-            ['key' => $key],
-            ['value' => $value === null ? null : (string) $value, 'type' => $type]
-        );
+        $settings = static::query()->first();
+
+        if ($settings) {
+            return $settings;
+        }
+
+        $settings = new static(static::defaults());
+        $settings->setAttribute('id', 1);
+        $settings->save();
+
+        return $settings;
+    }
+
+    public function taxRate(): float
+    {
+        return $this->tax_enabled ? (float) $this->tax_rate : 0.0;
     }
 }

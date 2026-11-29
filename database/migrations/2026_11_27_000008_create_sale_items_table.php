@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -29,12 +29,14 @@ return new class extends Migration
             $table->index('product_id', 'sale_items_product_idx');
         });
 
-        DB::statement('ALTER TABLE sale_items ADD CONSTRAINT sale_items_quantity_ck CHECK (quantity > 0)');
-        DB::statement('ALTER TABLE sale_items ADD CONSTRAINT sale_items_unit_price_ck CHECK (unit_price >= 0)');
-        DB::statement('ALTER TABLE sale_items ADD CONSTRAINT sale_items_unit_cost_ck CHECK (unit_cost >= 0)');
-        DB::statement('ALTER TABLE sale_items ADD CONSTRAINT sale_items_warranty_months_ck CHECK (warranty_months >= 0)');
-        DB::statement('ALTER TABLE sale_items ADD CONSTRAINT sale_items_line_total_ck CHECK (line_total >= 0)');
-        DB::statement('ALTER TABLE sale_items ADD CONSTRAINT sale_items_line_total_calc_ck CHECK (line_total = quantity * unit_price)');
+        SchemaConstraints::checks('sale_items', [
+            'sale_items_quantity_ck' => 'quantity > 0',
+            'sale_items_unit_price_ck' => 'unit_price >= 0',
+            'sale_items_unit_cost_ck' => 'unit_cost >= 0',
+            'sale_items_warranty_months_ck' => 'warranty_months >= 0',
+            'sale_items_line_total_ck' => 'line_total >= 0',
+            'sale_items_line_total_calc_ck' => 'line_total = quantity * unit_price',
+        ]);
     }
 
     public function down(): void

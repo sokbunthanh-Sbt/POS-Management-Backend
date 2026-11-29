@@ -16,14 +16,19 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'name' => ['required', 'string', 'max:255'],
-            'sku' => ['required', 'string', 'max:100', 'unique:products,sku'],
+            'name' => ['required', 'string', 'max:200'],
+            'sku' => ['required', 'string', 'max:50', 'unique:products,sku'],
             'barcode' => ['nullable', 'string', 'max:100', Rule::unique('products', 'barcode')],
+            'brand' => ['nullable', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'image' => ['nullable', 'string', 'max:255'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
-            'stock_quantity' => ['sometimes', 'integer', 'min:0'],
-            'low_stock_threshold' => ['sometimes', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
+            'stock_qty' => ['sometimes', 'integer', 'min:0'],
+            'min_stock_qty' => ['sometimes', 'integer', 'min:0'],
+            'warranty_months' => ['sometimes', 'integer', 'min:0'],
+            'specifications' => ['sometimes', 'nullable', 'array'],
+            'status' => ['sometimes', 'boolean'],
         ];
     }
 }

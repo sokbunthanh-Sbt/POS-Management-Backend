@@ -61,7 +61,7 @@ class UserController extends Controller
         $user = User::findOrFail($id);
         $data = $request->validated();
 
-        if (!empty($data['password'])) {
+        if (! empty($data['password'])) {
             $data['password'] = Hash::make($data['password']);
         } else {
             unset($data['password']);

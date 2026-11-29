@@ -15,15 +15,19 @@ class SaleItem extends Model
         'product_id',
         'product_name',
         'product_sku',
-        'unit_price',
         'quantity',
-        'subtotal',
+        'unit_price',
+        'unit_cost',
+        'warranty_months',
+        'line_total',
     ];
 
     protected $casts = [
-        'unit_price' => 'decimal:2',
         'quantity' => 'integer',
-        'subtotal' => 'decimal:2',
+        'unit_price' => 'decimal:2',
+        'unit_cost' => 'decimal:4',
+        'warranty_months' => 'integer',
+        'line_total' => 'decimal:2',
     ];
 
     public function sale(): BelongsTo

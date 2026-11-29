@@ -17,20 +17,20 @@ class ReportController extends Controller
 
         $query = Sale::query()
             ->where('status', Sale::STATUS_COMPLETED)
-            ->whereDate('created_at', '>=', $from)
-            ->whereDate('created_at', '<=', $to);
+            ->whereDate('sale_date', '>=', $from)
+            ->whereDate('sale_date', '<=', $to);
 
         if ($request->user()->isCashier()) {
             $query->where('user_id', $request->user()->id);
         }
 
         $rows = (clone $query)
-            ->selectRaw('DATE(created_at) as date')
+            ->selectRaw('DATE(sale_date) as date')
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw('COALESCE(SUM(total), 0) as revenue')
-            ->selectRaw('COALESCE(SUM(discount), 0) as discounts')
-            ->selectRaw('COALESCE(SUM(tax), 0) as taxes')
-            ->groupByRaw('DATE(created_at)')
+            ->selectRaw('COALESCE(SUM(grand_total), 0) as revenue')
+            ->selectRaw('COALESCE(SUM(discount_amount), 0) as discounts')
+            ->selectRaw('COALESCE(SUM(tax_amount), 0) as taxes')
+            ->groupByRaw('DATE(sale_date)')
             ->orderBy('date')
             ->get();
 
@@ -57,17 +57,17 @@ class ReportController extends Controller
 
         $query = Sale::query()
             ->where('status', Sale::STATUS_COMPLETED)
-            ->whereDate('created_at', '>=', $from);
+            ->whereDate('sale_date', '>=', $from);
 
         if ($request->user()->isCashier()) {
             $query->where('user_id', $request->user()->id);
         }
 
         $rows = (clone $query)
-            ->selectRaw('DATE(created_at) as date')
-            ->selectRaw('COALESCE(SUM(total), 0) as revenue')
+            ->selectRaw('DATE(sale_date) as date')
+            ->selectRaw('COALESCE(SUM(grand_total), 0) as revenue')
             ->selectRaw('COUNT(*) as sales_count')
-            ->groupByRaw('DATE(created_at)')
+            ->groupByRaw('DATE(sale_date)')
             ->orderBy('date')
             ->get();
 
@@ -97,17 +97,17 @@ class ReportController extends Controller
         }
 
         if ($from) {
-            $query->whereDate('sales.created_at', '>=', $from);
+            $query->whereDate('sales.sale_date', '>=', $from);
         }
 
         if ($to) {
-            $query->whereDate('sales.created_at', '<=', $to);
+            $query->whereDate('sales.sale_date', '<=', $to);
         }
 
         $rows = $query
             ->selectRaw('sale_items.product_id, sale_items.product_name, sale_items.product_sku')
             ->selectRaw('SUM(sale_items.quantity) as total_quantity')
-            ->selectRaw('SUM(sale_items.subtotal) as total_revenue')
+            ->selectRaw('SUM(sale_items.line_total) as total_revenue')
             ->groupBy('sale_items.product_id', 'sale_items.product_name', 'sale_items.product_sku')
             ->orderByDesc('total_quantity')
             ->limit($limit)
@@ -125,14 +125,14 @@ class ReportController extends Controller
         $to = $request->query('to', now()->toDateString());
 
         $rows = Sale::query()
-            ->where('status', Sale::STATUS_COMPLETED)
-            ->whereDate('created_at', '>=', $from)
-            ->whereDate('created_at', '<=', $to)
+            ->where('sales.status', Sale::STATUS_COMPLETED)
+            ->whereDate('sales.sale_date', '>=', $from)
+            ->whereDate('sales.sale_date', '<=', $to)
             ->join('users', 'users.id', '=', 'sales.user_id')
-            ->selectRaw('sales.user_id, users.name as cashier_name')
+            ->selectRaw('sales.user_id, users.full_name as cashier_name')
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw('COALESCE(SUM(sales.total), 0) as revenue')
-            ->groupBy('sales.user_id', 'users.name')
+            ->selectRaw('COALESCE(SUM(sales.grand_total), 0) as revenue')
+            ->groupBy('sales.user_id', 'users.full_name')
             ->orderByDesc('revenue')
             ->get();
 

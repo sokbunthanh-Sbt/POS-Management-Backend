@@ -10,27 +10,25 @@ use Illuminate\Http\Request;
 
 class PaymentController extends Controller
 {
-    public function __construct(private ReceiptService $receiptService)
-    {
-    }
+    public function __construct(private ReceiptService $receiptService) {}
 
     public function index(Request $request): JsonResponse
     {
         $query = Sale::query()
             ->whereHas('payment')
-            ->with(['payment', 'user:id,name'])
+            ->with(['payment', 'user:id,full_name'])
             ->latest();
 
         if ($method = $request->query('method')) {
-            $query->whereHas('payment', fn ($q) => $q->where('method', $method));
+            $query->whereHas('payment', fn ($q) => $q->where('payment_method', strtoupper($method)));
         }
 
         if ($from = $request->query('from')) {
-            $query->whereDate('created_at', '>=', $from);
+            $query->whereDate('sale_date', '>=', $from);
         }
 
         if ($to = $request->query('to')) {
-            $query->whereDate('created_at', '<=', $to);
+            $query->whereDate('sale_date', '<=', $to);
         }
 
         if ($request->user()->isCashier()) {

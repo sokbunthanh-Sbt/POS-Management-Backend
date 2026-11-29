@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -40,17 +40,19 @@ return new class extends Migration
             $table->index('voided_by', 'sales_voided_by_idx');
         });
 
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_subtotal_ck CHECK (subtotal >= 0)");
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_discount_amount_ck CHECK (discount_amount >= 0)");
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_tax_rate_ck CHECK (tax_rate >= 0 AND tax_rate <= 100)");
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_tax_amount_ck CHECK (tax_amount >= 0)");
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_grand_total_ck CHECK (grand_total >= 0)");
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_currency_ck CHECK (currency = 'USD')");
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_status_ck CHECK (status IN ('PENDING', 'PARTIALLY_PAID', 'COMPLETED', 'CANCELLED', 'VOIDED'))");
-        DB::statement('ALTER TABLE sales ADD CONSTRAINT sales_discount_le_subtotal_ck CHECK (discount_amount <= subtotal)');
-        DB::statement('ALTER TABLE sales ADD CONSTRAINT sales_grand_total_calc_ck CHECK (grand_total = subtotal - discount_amount + tax_amount)');
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_sale_date_required_ck CHECK (status NOT IN ('COMPLETED', 'VOIDED') OR sale_date IS NOT NULL)");
-        DB::statement("ALTER TABLE sales ADD CONSTRAINT sales_void_state_ck CHECK (status <> 'VOIDED' OR (voided_by IS NOT NULL AND voided_at IS NOT NULL AND void_reason IS NOT NULL))");
+        SchemaConstraints::checks('sales', [
+            'sales_subtotal_ck' => 'subtotal >= 0',
+            'sales_discount_amount_ck' => 'discount_amount >= 0',
+            'sales_tax_rate_ck' => 'tax_rate >= 0 AND tax_rate <= 100',
+            'sales_tax_amount_ck' => 'tax_amount >= 0',
+            'sales_grand_total_ck' => 'grand_total >= 0',
+            'sales_currency_ck' => "currency = 'USD'",
+            'sales_status_ck' => "status IN ('PENDING', 'PARTIALLY_PAID', 'COMPLETED', 'CANCELLED', 'VOIDED')",
+            'sales_discount_le_subtotal_ck' => 'discount_amount <= subtotal',
+            'sales_grand_total_calc_ck' => 'grand_total = subtotal - discount_amount + tax_amount',
+            'sales_sale_date_required_ck' => "status NOT IN ('COMPLETED', 'VOIDED') OR sale_date IS NOT NULL",
+            'sales_void_state_ck' => "status <> 'VOIDED' OR (voided_by IS NOT NULL AND voided_at IS NOT NULL AND void_reason IS NOT NULL)",
+        ]);
     }
 
     public function down(): void

@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\SchemaConstraints;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -39,8 +39,10 @@ return new class extends Migration
             $table->index('sale_id', 'notification_logs_sale_idx');
         });
 
-        DB::statement("ALTER TABLE notification_logs ADD CONSTRAINT notification_logs_status_ck CHECK (status IN ('PENDING', 'SENT', 'FAILED'))");
-        DB::statement("ALTER TABLE notification_logs ADD CONSTRAINT notification_logs_sent_at_ck CHECK (status <> 'SENT' OR sent_at IS NOT NULL)");
+        SchemaConstraints::checks('notification_logs', [
+            'notification_logs_status_ck' => "status IN ('PENDING', 'SENT', 'FAILED')",
+            'notification_logs_sent_at_ck' => "status <> 'SENT' OR sent_at IS NOT NULL",
+        ]);
     }
 
     public function down(): void
