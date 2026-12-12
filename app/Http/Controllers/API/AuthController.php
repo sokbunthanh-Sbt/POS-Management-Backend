@@ -14,25 +14,66 @@ class AuthController extends Controller
 {
     public function login(LoginRequest $request): JsonResponse
     {
-        $user = User::where('email', $request->email)->first();
+    $identifier = trim($request->identifier);
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid email or password',
-            ], 401);
-        }
+    // Find user by Username or Staff ID
+    $users = User::with('roleRecord')
+        ->where('username', $identifier)
+        ->orWhere('staff_id', $identifier)
+        ->limit(2)
+        ->get();
 
-        $token = $user->createToken('pos-api-token')->plainTextToken;
+    $user = $users->count() === 1
+        ? $users->first()
+        : null;
 
+    // Check user and password
+    if (
+        !$user ||
+        !Hash::check($request->password, $user->password)
+    ) {
         return response()->json([
-            'success' => true,
-            'message' => 'Login successful',
-            'data' => [
-                'user' => $user,
-                'token' => $token,
-            ],
-        ]);
+            'success' => false,
+            'message' => 'Invalid username, staff ID or password.',
+        ], 401);
+    }
+
+    // Check account status
+    if (!$user->status) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Your account is inactive.',
+        ], 403);
+    }
+
+    // Check role status
+    if (!$user->roleRecord || !$user->roleRecord->status) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Account access is unavailable.',
+        ], 403);
+    }
+
+    // Update last login
+    $user->last_login_at = now();
+    $user->save();
+
+    // Generate token
+    $token = $user->createToken('pos-api-token')
+        ->plainTextToken;
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Login successful',
+        'data' => [
+            'user' => array_merge(
+                $user->toArray(),
+                ['role' => $user->role]
+            ),
+            'token' => $token,
+        ],
+    ]);
+
     }
 
     public function logout(Request $request): JsonResponse

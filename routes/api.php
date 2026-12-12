@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Authentication (Public)
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+
 
 // Authentication (Protected)
 Route::middleware('auth:sanctum')->group(function () {

@@ -14,8 +14,15 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email'],
+            'identifier' => ['required', 'string', 'max:100'],
             'password' => ['required', 'string'],
+        ];
+    }
+     public function messages(): array
+    {
+        return [
+            'identifier.required' => 'Enter your username or staff ID.',
+            'password.required' => 'Enter your password.',
         ];
     }
 }
