@@ -26,7 +26,6 @@ return new class extends Migration
             $table->jsonb('specifications')->nullable();
             $table->boolean('status')->default(true);
             $table->timestamps();
-
             $table->foreign('category_id')->references('id')->on('categories');
             $table->index('category_id', 'products_category_idx');
         });
