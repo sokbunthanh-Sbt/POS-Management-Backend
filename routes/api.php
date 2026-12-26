@@ -85,12 +85,24 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Users (Admin Only)
-    Route::middleware('role:admin')->prefix('users')->group(function () {
-        Route::get('/', [UserController::class, 'index']);
-        Route::post('/', [UserController::class, 'store']);
-        Route::put('/{id}', [UserController::class, 'update']);
-        Route::delete('/{id}', [UserController::class, 'destroy']);
-    });
+Route::middleware('role:admin')->prefix('users')->group(function () {
+
+    // Get all roles
+    Route::get('/roles', [UserController::class, 'roles']);
+
+    // Get all users
+    Route::get('/', [UserController::class, 'index']);
+
+    // Create user
+    Route::post('/', [UserController::class, 'store']);
+
+    // Update user
+    Route::put('/{id}', [UserController::class, 'update']);
+
+    // Delete user
+    Route::delete('/{id}', [UserController::class, 'destroy']);
+
+});
 
     // System Settings (Admin Only)
     Route::middleware('role:admin')->group(function () {
