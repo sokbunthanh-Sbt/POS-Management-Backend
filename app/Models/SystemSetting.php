@@ -22,6 +22,7 @@ class SystemSetting extends Model
         'phone',
         'email',
         'currency',
+        'exchange_rate',
         'tax_enabled',
         'tax_rate',
         'invoice_prefix',
@@ -34,6 +35,7 @@ class SystemSetting extends Model
     protected $casts = [
         'tax_enabled' => 'boolean',
         'tax_rate' => 'decimal:2',
+        'exchange_rate' => 'decimal:2',
     ];
 
     public static function defaults(): array
@@ -41,6 +43,7 @@ class SystemSetting extends Model
         return [
             'store_name' => config('app.name'),
             'currency' => 'USD',
+            'exchange_rate' => 4100,
             'tax_enabled' => false,
             'tax_rate' => 0,
             'invoice_prefix' => 'INV',

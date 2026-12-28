@@ -84,6 +84,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/cashier-sales', [ReportController::class, 'cashierSales']);
     });
 
+    // Roles (needed by the staff registration form)
+    Route::get('/users/roles', [UserController::class, 'roles']);
+
     // Users (Admin Only)
 Route::middleware('role:admin')->prefix('users')->group(function () {
 

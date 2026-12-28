@@ -17,6 +17,7 @@ class StoreCategoryRequest extends FormRequest
             'code' => ['nullable', 'string', 'max:30', 'unique:categories,code'],
             'name' => ['required', 'string', 'max:150', 'unique:categories,name'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'image' => ['nullable', 'string', 'max:2000000'],
             'status' => ['sometimes', 'boolean'],
         ];
     }

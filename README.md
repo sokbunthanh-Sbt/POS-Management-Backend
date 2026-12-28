@@ -28,7 +28,7 @@ The seeder creates demo accounts (`admin@pos.test`, `manager@pos.test`, `cashier
 
 ## Authentication
 
-Login with `POST /api/login` using JSON `{ "email": "...", "password": "..." }`. Use the returned Sanctum bearer token on protected endpoints:
+Login with `POST /api/login` using JSON `{ "identifier": "...", "password": "..." }` — `identifier` is the user's username or staff ID. Use the returned Sanctum bearer token on protected endpoints:
 
 ```http
 Authorization: Bearer <token>
@@ -51,7 +51,7 @@ All routes are under `/api` (the current application does not use a `/v1` prefix
 | Receipts/payments | `GET /payments`, `GET /payments/receipt/{saleId}` | Authenticated |
 | Inventory | `GET /inventory`, `GET /inventory/movements`, `POST /inventory/adjust` | Admin/manager |
 | Reports | `GET /reports/daily-sales`, `/reports/revenue`, `/reports/top-products`, `/reports/cashier-sales` | Admin/manager |
-| Users/settings | `/users...`, `GET /settings`, `PUT /settings` | Admin |
+| Users/settings | `GET /users/roles`, `/users...`, `GET /settings`, `PUT /settings` | Roles: authenticated; users/settings: admin |
 
 Product listing supports `search`, `category_id`, `active_only`, `low_stock`, `sort_by`, `sort_dir`, and `per_page` query parameters. Sales and reports support date filters as implemented by their endpoints.
 

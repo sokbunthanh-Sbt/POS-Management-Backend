@@ -21,7 +21,7 @@ class StoreProductRequest extends FormRequest
             'barcode' => ['nullable', 'string', 'max:100', Rule::unique('products', 'barcode')],
             'brand' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'image' => ['nullable', 'string', 'max:255'],
+            'image' => ['nullable', 'string', 'max:2000000'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'stock_qty' => ['sometimes', 'integer', 'min:0'],
