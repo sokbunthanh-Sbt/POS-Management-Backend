@@ -5,6 +5,7 @@ use App\Http\Controllers\API\CategoryController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\InventoryController;
 use App\Http\Controllers\API\PaymentController;
+use App\Http\Controllers\API\PasswordRecoveryController;
 use App\Http\Controllers\API\ProductController;
 use App\Http\Controllers\API\ReportController;
 use App\Http\Controllers\API\SaleController;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\Route;
 
 // Authentication (Public)
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/password/forgot', [PasswordRecoveryController::class, 'sendCode'])->middleware('throttle:1,1');
+Route::post('/password/verify-code', [PasswordRecoveryController::class, 'verifyCode'])->middleware('throttle:10,1');
+Route::post('/password/reset', [PasswordRecoveryController::class, 'reset'])->middleware('throttle:5,1');
 
 
 // Authentication (Protected)

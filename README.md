@@ -37,6 +37,8 @@ Accept: application/json
 
 Logout with `POST /api/logout`; the current token is revoked.
 
+Password recovery sends a six-digit code to an active user's email. Codes expire after 10 minutes. Verify with `{ "email": "...", "code": "123456" }`, then reset with the returned `reset_token`, `password`, and `password_confirmation`.
+
 ## API routes
 
 All routes are under `/api` (the current application does not use a `/v1` prefix).
@@ -44,6 +46,7 @@ All routes are under `/api` (the current application does not use a `/v1` prefix
 | Area | Routes | Access |
 |---|---|---|
 | Authentication | `POST /login`, `POST /logout`, `GET /me` | Login public; others authenticated |
+| Password recovery | `POST /password/forgot`, `POST /password/verify-code`, `POST /password/reset` | Public; email OTP required |
 | Dashboard | `GET /dashboard` | Authenticated |
 | Categories | `GET /categories`, `GET /categories/{id}`, `POST /categories`, `PUT /categories/{id}`, `DELETE /categories/{id}` | Read: authenticated; writes: admin/manager |
 | Products | `GET /products`, `GET /products/{id}`, `POST /products`, `PUT /products/{id}`, `DELETE /products/{id}` | Read: authenticated; writes: admin/manager |
