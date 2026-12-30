@@ -8,6 +8,7 @@ use App\Models\Sale;
 use App\Services\SaleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class SaleController extends Controller
 {
@@ -26,11 +27,11 @@ class SaleController extends Controller
         }
 
         if ($from = $request->query('from')) {
-            $query->whereDate('sale_date', '>=', $from);
+            $query->where('sale_date', '>=', Carbon::parse($from)->startOfDay());
         }
 
         if ($to = $request->query('to')) {
-            $query->whereDate('sale_date', '<=', $to);
+            $query->where('sale_date', '<', Carbon::parse($to)->addDay()->startOfDay());
         }
 
         // Cashiers only see their own sales

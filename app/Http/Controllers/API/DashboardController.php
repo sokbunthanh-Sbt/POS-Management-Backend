@@ -9,6 +9,7 @@ use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -24,16 +25,24 @@ class DashboardController extends Controller
             $salesQuery->where('user_id', $user->id);
         }
 
-        $todaySales = (clone $salesQuery)->whereDate('sale_date', $today);
+        $todaySales = (clone $salesQuery)
+            ->where('sale_date', '>=', Carbon::parse($today)->startOfDay())
+            ->where('sale_date', '<', Carbon::parse($today)->addDay()->startOfDay());
+        $todayTotals = (clone $todaySales)
+            ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(grand_total), 0) as revenue')
+            ->first();
+        $allTotals = (clone $salesQuery)
+            ->selectRaw('COUNT(*) as sales_count, COALESCE(SUM(grand_total), 0) as revenue')
+            ->first();
 
         $data = [
             'today' => [
-                'sales_count' => (clone $todaySales)->count(),
-                'revenue' => (clone $todaySales)->sum('grand_total'),
+                'sales_count' => $todayTotals->sales_count,
+                'revenue' => $todayTotals->revenue,
             ],
             'totals' => [
-                'sales_count' => (clone $salesQuery)->count(),
-                'revenue' => (clone $salesQuery)->sum('grand_total'),
+                'sales_count' => $allTotals->sales_count,
+                'revenue' => $allTotals->revenue,
                 'products' => Product::count(),
                 'categories' => Category::count(),
                 'users' => User::count(),

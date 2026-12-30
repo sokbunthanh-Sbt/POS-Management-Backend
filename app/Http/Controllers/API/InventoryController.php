@@ -9,6 +9,7 @@ use App\Models\StockMovement;
 use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class InventoryController extends Controller
@@ -49,11 +50,11 @@ class InventoryController extends Controller
         }
 
         if ($from = $request->query('from')) {
-            $query->whereDate('created_at', '>=', $from);
+            $query->where('created_at', '>=', Carbon::parse($from)->startOfDay());
         }
 
         if ($to = $request->query('to')) {
-            $query->whereDate('created_at', '<=', $to);
+            $query->where('created_at', '<', Carbon::parse($to)->addDay()->startOfDay());
         }
 
         $movements = $query->paginate($request->integer('per_page', 15));

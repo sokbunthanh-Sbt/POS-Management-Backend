@@ -8,6 +8,9 @@ use App\Http\Requests\Category\UpdateCategoryRequest;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class CategoryController extends Controller
 {
@@ -37,7 +40,25 @@ class CategoryController extends Controller
 
     public function store(StoreCategoryRequest $request): JsonResponse
     {
-        $category = Category::create($request->validated());
+        $validated = $request->validated();
+        $image = $request->hasFile('image') ? $request->file('image') : null;
+        unset($validated['image']);
+
+        try {
+            $imagePath = $image ? $this->storeCategoryImage($image) : null;
+        } catch (Throwable) {
+            return response()->json(['success' => false, 'message' => 'Unable to store category image.'], 500);
+        }
+        if ($imagePath) {
+            $validated['image'] = $imagePath;
+        }
+
+        try {
+            $category = Category::create($validated);
+        } catch (Throwable $exception) {
+            $this->deleteCategoryImage($imagePath);
+            throw $exception;
+        }
 
         return response()->json([
             'success' => true,
@@ -59,7 +80,36 @@ class CategoryController extends Controller
     public function update(UpdateCategoryRequest $request, int $id): JsonResponse
     {
         $category = Category::findOrFail($id);
-        $category->update($request->validated());
+        $validated = $request->validated();
+        $image = $request->hasFile('image') ? $request->file('image') : null;
+        $removeImage = $request->boolean('remove_image');
+        unset($validated['image'], $validated['remove_image']);
+
+        try {
+            $newImagePath = $image ? $this->storeCategoryImage($image) : null;
+        } catch (Throwable) {
+            return response()->json(['success' => false, 'message' => 'Unable to store category image.'], 500);
+        }
+
+        $oldImagePath = $category->image;
+        if ($newImagePath) {
+            $validated['image'] = $newImagePath;
+        } elseif ($removeImage) {
+            $validated['image'] = null;
+        }
+
+        try {
+            if (!$category->update($validated)) {
+                throw new \RuntimeException('Unable to update category.');
+            }
+        } catch (Throwable $exception) {
+            $this->deleteCategoryImage($newImagePath);
+            throw $exception;
+        }
+
+        if (($newImagePath || $removeImage) && $oldImagePath !== $category->image) {
+            $this->deleteCategoryImage($oldImagePath);
+        }
 
         return response()->json([
             'success' => true,
@@ -79,11 +129,35 @@ class CategoryController extends Controller
             ], 422);
         }
 
-        $category->delete();
+        $imagePath = $category->image;
+        $deleted = $category->delete();
+        if ($deleted) {
+            $this->deleteCategoryImage($imagePath);
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Category deleted successfully.',
         ]);
+    }
+
+    private function storeCategoryImage(UploadedFile $image): string
+    {
+        $disk = Storage::disk('public');
+        $disk->makeDirectory('categories');
+        $path = $image->storePublicly('categories', 'public');
+
+        if (!$path || !$disk->exists($path)) {
+            throw new \RuntimeException('Category image file was not created.');
+        }
+
+        return $path;
+    }
+
+    private function deleteCategoryImage(?string $path): void
+    {
+        if ($path && str_starts_with($path, 'categories/')) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

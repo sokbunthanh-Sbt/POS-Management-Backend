@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Sale;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
@@ -17,8 +18,8 @@ class ReportController extends Controller
 
         $query = Sale::query()
             ->where('status', Sale::STATUS_COMPLETED)
-            ->whereDate('sale_date', '>=', $from)
-            ->whereDate('sale_date', '<=', $to);
+            ->where('sale_date', '>=', Carbon::parse($from)->startOfDay())
+            ->where('sale_date', '<', Carbon::parse($to)->addDay()->startOfDay());
 
         if ($request->user()->isCashier()) {
             $query->where('user_id', $request->user()->id);
@@ -57,7 +58,7 @@ class ReportController extends Controller
 
         $query = Sale::query()
             ->where('status', Sale::STATUS_COMPLETED)
-            ->whereDate('sale_date', '>=', $from);
+            ->where('sale_date', '>=', Carbon::parse($from)->startOfDay());
 
         if ($request->user()->isCashier()) {
             $query->where('user_id', $request->user()->id);
@@ -97,11 +98,11 @@ class ReportController extends Controller
         }
 
         if ($from) {
-            $query->whereDate('sales.sale_date', '>=', $from);
+            $query->where('sales.sale_date', '>=', Carbon::parse($from)->startOfDay());
         }
 
         if ($to) {
-            $query->whereDate('sales.sale_date', '<=', $to);
+            $query->where('sales.sale_date', '<', Carbon::parse($to)->addDay()->startOfDay());
         }
 
         $rows = $query
@@ -126,8 +127,8 @@ class ReportController extends Controller
 
         $rows = Sale::query()
             ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->whereDate('sales.sale_date', '>=', $from)
-            ->whereDate('sales.sale_date', '<=', $to)
+            ->where('sales.sale_date', '>=', Carbon::parse($from)->startOfDay())
+            ->where('sales.sale_date', '<', Carbon::parse($to)->addDay()->startOfDay())
             ->join('users', 'users.id', '=', 'sales.user_id')
             ->selectRaw('sales.user_id, users.full_name as cashier_name')
             ->selectRaw('COUNT(*) as sales_count')
