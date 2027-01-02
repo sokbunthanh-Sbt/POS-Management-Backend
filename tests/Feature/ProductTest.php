@@ -78,7 +78,7 @@ class ProductTest extends TestCase
         $this->assertStringStartsWith('products/', $path);
         $this->assertNotEmpty($response->json('data.image_url'));
         $this->assertStringEndsWith('/storage/'.$path, $response->json('data.image_url'));
-        Storage::disk('public')->assertExists($path);
+        $this->assertTrue(Storage::disk('public')->exists($path));
         $this->assertDatabaseHas('products', ['sku' => 'SKU-COLA-500', 'image' => $path]);
 
         $this->actingAs($admin)
@@ -112,8 +112,8 @@ class ProductTest extends TestCase
         $response->assertStatus(200)->assertJsonPath('data.status', false);
         $newPath = $response->json('data.image');
         $this->assertNotSame('products/old.jpg', $newPath);
-        Storage::disk('public')->assertMissing('products/old.jpg');
-        Storage::disk('public')->assertExists($newPath);
+        $this->assertFalse(Storage::disk('public')->exists('products/old.jpg'));
+        $this->assertTrue(Storage::disk('public')->exists($newPath));
     }
 
     public function test_invalid_product_image_does_not_remove_existing_image(): void
@@ -138,7 +138,7 @@ class ProductTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['image']);
 
-        Storage::disk('public')->assertExists('products/keep.jpg');
+        $this->assertTrue(Storage::disk('public')->exists('products/keep.jpg'));
         $this->assertDatabaseHas('products', ['id' => $product->id, 'image' => 'products/keep.jpg']);
     }
 
@@ -164,7 +164,7 @@ class ProductTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.image', null);
 
-        Storage::disk('public')->assertMissing('products/remove.jpg');
+        $this->assertFalse(Storage::disk('public')->exists('products/remove.jpg'));
         $this->assertDatabaseHas('products', ['id' => $product->id, 'image' => null]);
     }
 
@@ -181,7 +181,7 @@ class ProductTest extends TestCase
         $this->actingAs($admin)->deleteJson("/api/products/{$product->id}")
             ->assertStatus(200);
 
-        Storage::disk('public')->assertMissing('products/delete.jpg');
+        $this->assertFalse(Storage::disk('public')->exists('products/delete.jpg'));
     }
 
     public function test_duplicate_sku_is_rejected(): void
