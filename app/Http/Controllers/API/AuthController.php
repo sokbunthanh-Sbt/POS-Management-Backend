@@ -16,10 +16,13 @@ class AuthController extends Controller
     {
     $identifier = trim($request->identifier);
 
-    // Find user by Username or Staff ID
+    // Find user by username, staff ID, or email address.
     $users = User::with('roleRecord')
-        ->where('username', $identifier)
-        ->orWhere('staff_id', $identifier)
+        ->where(function ($query) use ($identifier) {
+            $query->where('username', $identifier)
+                ->orWhere('staff_id', $identifier)
+                ->orWhere('email', $identifier);
+        })
         ->limit(2)
         ->get();
 
