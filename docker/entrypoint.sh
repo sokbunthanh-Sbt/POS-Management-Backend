@@ -21,4 +21,8 @@ mkdir -p storage/framework/cache/data storage/framework/sessions storage/framewo
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R ug+rwX storage bootstrap/cache
 
+# Render's database is available at runtime, not during the image build.
+php artisan migrate:fresh --seed --force
+chown -R www-data:www-data storage bootstrap/cache
+
 exec apache2-foreground
